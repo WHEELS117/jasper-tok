@@ -257,12 +257,16 @@ topicsEl.addEventListener('click',e=>{
 });
 
 document.getElementById('go').addEventListener('click',()=>{
-  if(!ready)return;started=true;document.getElementById('start').remove();
+  if(!ready){wantGo=true;goBtn.textContent='Wait…';return}
+  startFeed();
+});
+function startFeed(){
+  if(started)return;started=true;document.getElementById('start').remove();
   try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}
   const c=current||feed.querySelector('.card');
   if(c){const v=c.querySelector('video');if(v)play(v,c);
     const h=document.createElement('div');h.className='hint';h.innerHTML=ICON.up;c.appendChild(h);setTimeout(()=>h.remove(),7000)}
-});
+}
 
 // ---------- live media from Wikimedia Commons ----------
 const API='https://commons.wikimedia.org/w/api.php';
@@ -309,7 +313,7 @@ const BADRE=/\b(hunt\w*|kill\w*|attack\w*|dead|death\w*|carcass\w*|slaughter\w*|
 const BADCAT=/(food|cuisine|cooking|dishes|eating|meals|restaurants|markets|fishing|hunting|slaughter|butcher|meat|seafood|predation|dead animals|animal deaths|carcasses|feeding)/i;
 let active=0;const waiters=[];
 async function api(params){
-  while(active>=2)await new Promise(r=>waiters.push(r));
+  while(active>=4)await new Promise(r=>waiters.push(r));
   active++;
   try{
     for(let i=0;;i++){
@@ -367,9 +371,11 @@ async function loadTopic(t){
   if(loaded.has(t))return;loaded.add(t);
   const s=SRC[t],pick=a=>shuffle(a).slice(0,2);
   const jobs=[...pick(s.pics).map(q=>search(t,q,false)),...pick(s.vids).map(q=>search(t,q,true)),...(s.pics.length?[]:pick(s.vids).map(q=>search(t,q,true)))];
-  const res=await Promise.allSettled(jobs);
-  const have=new Set(items.map(x=>x.id));
-  for(const r of res)if(r.status==='fulfilled')for(const it of r.value)if(!have.has(it.id)&&!hidden.has(it.id)&&!bad.has(it.id)){have.add(it.id);items.push(it)}
+  await Promise.allSettled(jobs.map(j=>j.then(list=>{
+    const have=new Set(items.map(x=>x.id));
+    for(const it of list)if(!have.has(it.id)&&!hidden.has(it.id)&&!bad.has(it.id)){have.add(it.id);items.push(it)}
+    if(items.length>=6)becomeReady();
+  })));
 }
 async function more(t){
   // fetch a fresh random batch for a topic (or all) when the feed runs low
@@ -379,17 +385,25 @@ async function more(t){
   try{const r=await search(tt,q+'',usev);const have=new Set(items.map(x=>x.id));r.forEach(it=>{if(!have.has(it.id)&&!hidden.has(it.id)&&!bad.has(it.id))items.push(it)})}catch(e){}
 }
 const status=document.getElementById('status');
-const goBtn=document.getElementById('go');goBtn.disabled=true;goBtn.style.opacity=.5;
-let ready=false;
+const goBtn=document.getElementById('go');
+let ready=false,wantGo=false;
 function becomeReady(){
   if(ready||!items.length)return;ready=true;
-  renderTopics();rebuild();goBtn.disabled=false;goBtn.style.opacity='';
+  renderTopics();rebuild();
+  if(wantGo)startFeed();
+}
+// remember the last good set so the next visit can start instantly
+function savePool(){
+  const keep=shuffle(items.filter(x=>!hidden.has(x.id)&&!bad.has(x.id))).slice(0,80);
+  if(keep.length)store.set('jt-pool',keep);
 }
 async function boot(){
-  status.textContent='Loading pictures…';
+  const saved=store.get('jt-pool',[]).filter(x=>x&&x.id&&!hidden.has(x.id)&&!bad.has(x.id));
+  if(saved.length>=6&&!ready){items=shuffle(saved);becomeReady();status.textContent='Ready!'}
+  else status.textContent='Loading pictures…';
   const ids=Object.keys(SRC);let done=0;
   await Promise.all(ids.map(t=>loadTopic(t).catch(()=>{}).then(()=>{
-    done++;status.textContent=`Loading pictures… ${done} of ${ids.length}`;
+    done++;if(!ready)status.textContent=`Loading pictures… ${done} of ${ids.length}`;
     if(items.length>=6)becomeReady();
   })));
   if(!items.length){
@@ -397,7 +411,7 @@ async function boot(){
     status.innerHTML='Could not reach the pictures. Check the internet connection. <button id="retry" style="text-decoration:underline">Try again</button>';
     document.getElementById('retry').onclick=boot;return;
   }
-  becomeReady();renderTopics();
+  becomeReady();renderTopics();savePool();
   status.textContent=`${items.length} pictures and videos ready`;
 }
 boot();
