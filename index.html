@@ -24,7 +24,10 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .cap h2{margin:0;font:800 clamp(34px,8vw,56px)/1.02 "Baloo 2",system-ui,sans-serif}
 .cap p{margin:4px 0 0;font-size:clamp(18px,4.4vw,24px);max-width:30ch}
 .credit{position:absolute;left:16px;bottom:calc(96px + var(--pad-b));font:500 12px/1.2 system-ui,sans-serif;color:#fffb;text-shadow:0 1px 4px #000;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.credit a{color:inherit}.credit{display:none}.showcredit .credit{display:block}.side .info{width:44px;height:44px}.side .info svg{width:24px;height:24px}
+.credit a{color:inherit}.credit{display:none}.showcredit .credit{display:block}.side .info,.side .rm{width:44px;height:44px}.side .info svg,.side .rm svg{width:24px;height:24px}
+.side .rm{position:relative}.side .rm span{display:none;position:absolute;right:52px;top:50%;transform:translateY(-50%);white-space:nowrap;background:#e0245e;color:#fff;font:700 15px/1 system-ui,sans-serif;padding:12px 14px;border-radius:22px}
+.side .rm.armed{background:#e0245e}.side .rm.armed span{display:block}
+.gone{position:absolute;inset:0;display:grid;place-items:center;background:#000d;font:800 28px "Baloo 2",system-ui,sans-serif}
 .side{position:absolute;right:12px;bottom:calc(130px + var(--pad-b));display:grid;gap:18px;justify-items:center}
 .side button{width:64px;height:64px;border-radius:50%;background:#0006;backdrop-filter:blur(8px);display:grid;place-items:center;transition:transform .15s}
 .side button:active{transform:scale(.88)}
@@ -83,6 +86,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 const ICON={
  heart:'<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8.2 3.3 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6 3.7 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg>',
  speak:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>',
+ rm:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
  info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>',
  next:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
  on:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
@@ -132,6 +136,7 @@ function cardHTML(it,n){
    <div class="side">
      <button class="like${favs.has(it.id)?' liked':''}" aria-label="Love it">${ICON.heart}</button>
      <button class="info" aria-label="Who made this">${ICON.info}</button>
+     <button class="rm" aria-label="Remove this forever">${ICON.rm}<span>Tap again to remove</span></button>
      <button class="nxt" aria-label="Next">${ICON.next}</button>
    </div>
   </section>`;
@@ -204,6 +209,11 @@ feed.addEventListener('click',e=>{
   const c=e.target.closest('.card');if(!c)return;
   const it=queue[+c.dataset.n];
   if(e.target.closest('.like'))return like(c,it,e.target.closest('.like'));
+  const rmb=e.target.closest('.rm');
+  if(rmb){
+    if(!rmb.classList.contains('armed')){rmb.classList.add('armed');clearTimeout(rmb._t);rmb._t=setTimeout(()=>rmb.classList.remove('armed'),4000);return}
+    return removeItem(c,it);
+  }
   if(e.target.closest('.info')){c.classList.add('showcredit');clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove('showcredit'),5000);return}
   if(e.target.closest('.nxt'))return go(1);
   if(e.target.closest('a'))return;
@@ -216,6 +226,19 @@ feed.addEventListener('pointerup',e=>{
   const t=Date.now();if(t-lastTap<300){const c=e.target.closest('.card');if(c){const it=queue[+c.dataset.n];if(!favs.has(it.id))like(c,it,c.querySelector('.like'))}}
   lastTap=t;
 });
+function removeItem(c,it){
+  if(!it)return;
+  hidden.add(it.id);store.set('jt-hidden',[...hidden]);
+  items=items.filter(x=>x.id!==it.id);
+  if(favItems[it.id]){delete favItems[it.id];favs.delete(it.id);store.set('jt-favitems',favItems)}
+  try{const p=store.get('jt-pool',[]).filter(x=>x.id!==it.id);store.set('jt-pool',p)}catch(e){}
+  feed.querySelectorAll(`.card[data-id="${CSS.escape(it.id)}"]`).forEach(k=>{
+    const v=k.querySelector('video');if(v){v.pause();v.removeAttribute('src')}
+    k.querySelectorAll('img.main,video,.blur').forEach(m=>m.style.visibility='hidden');
+    k.insertAdjacentHTML('beforeend','<div class="gone">Removed</div>');
+  });
+  setTimeout(()=>go(1),700);
+}
 function like(c,it,btn){
   if(favs.has(it.id)){favs.delete(it.id);delete favItems[it.id]}else{favs.add(it.id);favItems[it.id]=it;
     const b=document.createElement('div');b.className='burst';b.innerHTML=ICON.heart;c.appendChild(b);setTimeout(()=>b.remove(),900)}
@@ -273,7 +296,7 @@ const API='https://commons.wikimedia.org/w/api.php';
 const FP='incategory:"Featured_pictures_on_Wikimedia_Commons"';
 // Wikimedia search allows at most 300 characters, so only the most important exclusions go in the query;
 // the full word and category filters run on the results below.
-const BAD=' -eating -food -cuisine -cooking -hunting -killed -dead -slaughter -market -fishing -prey';
+const BAD=' -eating -food -cuisine -cooking -hunting -killed -dead -slaughter -market -fishing -prey -people -woman -women -girl -bikini -athlete -swimsuit';
 // pics: featured-picture searches (hand-reviewed by the Commons community); vids: short video searches
 const SRC={
  space:{pics:['Jupiter','Saturn','Mars planet','Earth from space','Neptune','Moon','nebula','galaxy','Venus planet','Sun SDO'],vids:['Earth from ISS timelapse','Jupiter rotation','rocket launch','solar eclipse','Moon timelapse','Saturn Cassini']},
@@ -312,7 +335,9 @@ const strip=h=>{try{return (new DOMParser().parseFromString(h||'','text/html').b
 const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 let hidden=new Set(store.get('jt-hidden',[]));
 const BADRE=/\b(hunt\w*|kill\w*|attack\w*|dead|death\w*|carcass\w*|slaughter\w*|blood\w*|prey|predat\w*|injur\w*|butcher\w*|fight\w*|war|wars|bomb\w*|explos\w*|crash\w*|nude|naked|corpses?|skulls?|meat\w*|eat|eats|eaten|eating|feeding on|devour\w*|swallow\w*|foods?|cuisine|dish|dishes|cook\w*|recipes?|restaurants?|seafood|sashimi|sushi|sannakji|whaling|octopus dish|grill\w*|fried|frying|roast\w*|bbq|barbecue|kitchens?|markets?|fishing|fisherm\w*|fishery|catch\w*|caught|dinner|lunch|breakfast|meals?|menu|chef|vomit\w*|surgery|comida|cocina|essen|gericht|repas|cibo|mangiare|comer)\b/i;
-const BADCAT=/(food|cuisine|cooking|dishes|eating|meals|restaurants|markets|fishing|hunting|slaughter|butcher|meat|seafood|predation|dead animals|animal deaths|carcasses|feeding)/i;
+// no people: toddler feed is nature only
+const PEOPLE=/\b(people|persons?|man|men|woman|women|girls?|boys?|lady|ladies|guy|kids?|child|children|toddlers?|baby girl|baby boy|family|friends|couple|bride|groom|wedding|bikinis?|swimsuits?|swimwear|bathing|bather|sunbath\w*|lingerie|underwear|topless|models?|modeling|fashion|selfie|portrait|athletes?|runners?|running|jogg\w*|marathon|sport|sports|olympic\w*|football|soccer|tennis|surfer|surfers|surfing|surfboards?|swimmers?|swimming pool|beach volleyball|dancers?|dancing|tourists?|hikers?|climbers?|actors?|actress|singers?|musicians?|celebrit\w*|politician\w*|soldiers?|police|crowd|festival|concert|party|mujer|frau|femme|donna|chica|niña|niño|hombre|mann)\b/i;
+const BADCAT=/(people|women|\bmen\b|girls|boys|children|humans|portraits|nudity|swimwear|bikini|bathing|beachgoers|tourists|athlet|sportspeople|running|runners|sports|models|fashion|celebrit|dancers|selfies|food|cuisine|cooking|dishes|eating|meals|restaurants|markets|fishing|hunting|slaughter|butcher|meat|seafood|predation|dead animals|animal deaths|carcasses|feeding)/i;
 let active=0;const waiters=[];
 async function api(params){
   while(active>=4)await new Promise(r=>waiters.push(r));
@@ -330,7 +355,7 @@ async function api1(params){
   try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j.error)throw new Error(j.error.info||'api');return j}finally{clearTimeout(tm)}
 }
 async function search(topic,q,video){
-  const key='jt-c4:'+(video?'v:':'p:')+q;
+  const key='jt-c5:'+(video?'v:':'p:')+q;
   const cached=store.get(key,null);
   if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
   const params={generator:'search',gsrnamespace:6,gsrlimit:video?30:20,
@@ -343,7 +368,7 @@ async function search(topic,q,video){
   for(const p of (d.query&&d.query.pages)||[]){
     const ii=(p.imageinfo||[])[0];if(!ii)continue;
     const md=ii.extmetadata||{},desc=strip(md.ImageDescription&&md.ImageDescription.value),name=strip(md.ObjectName&&md.ObjectName.value);
-    if(BADRE.test(p.title+' '+desc+' '+name))continue;
+    if(BADRE.test(p.title+' '+desc+' '+name)||PEOPLE.test(p.title+' '+desc+' '+name))continue;
     const cats=(p.categories||[]).map(c=>c.title).join(' ');
     if(BADCAT.test(cats))continue;
     if(video&&!p.categories)continue;
@@ -418,14 +443,6 @@ async function boot(){
 }
 boot();
 
-// grown-ups: hold the logo for 2 seconds to hide the current item for good
-const brand=document.getElementById('brand');let holdT;
-brand.addEventListener('pointerdown',()=>{holdT=setTimeout(()=>{
-  if(!current)return;const id=current.dataset.id;hidden.add(id);store.set('jt-hidden',[...hidden]);
-  items=items.filter(x=>x.id!==id);
-  brand.textContent='Hidden';setTimeout(()=>{brand.innerHTML='Jasper-<b>T</b><em>o</em>k';go(1)},900);
-},2000)});
-['pointerup','pointerleave','pointercancel'].forEach(e=>brand.addEventListener(e,()=>clearTimeout(holdT)));
 }
 </script>
 </body>

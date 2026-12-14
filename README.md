@@ -8,4 +8,4 @@ Everything streams live from [Wikimedia Commons](https://commons.wikimedia.org):
 - Tap a topic bubble to pick what to watch.
 - Tap the heart, or double-tap, to save a favorite.
 - Tap the speech bubble to hear the caption read aloud.
-- Grown-ups: hold the Jasper-Tok logo for 2 seconds to hide the current item for good.
+- Grown-ups: tap the remove button (circle with a line) twice to hide the current item for good on that device. Photos and videos with people in them are filtered out.
