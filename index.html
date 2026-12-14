@@ -253,7 +253,7 @@ const SRC={
  space:{pics:['Jupiter','Saturn','Mars planet','Earth from space','Neptune','Moon','nebula','galaxy','Venus planet','Sun SDO'],vids:['Earth from ISS timelapse','Jupiter rotation','rocket launch','solar eclipse','Moon timelapse','Saturn Cassini']},
  lightning:{pics:['lightning','thunderstorm'],vids:['lightning','thunderstorm lightning','lightning slow motion']},
  sky:{pics:['sunset','sunrise','dawn sky','dusk sky'],vids:['sunset timelapse','sunrise timelapse','sunset','sunrise']},
- sea:{pics:['jellyfish','octopus','deep sea','anglerfish','coral reef','sea turtle','whale','seahorse','manta ray','nudibranch'],vids:['jellyfish','octopus','deep sea','coral reef fish','sea turtle swimming','whale','seahorse','manta ray','NOAA Okeanos deep sea']},
+ sea:{pics:['jellyfish','octopus','deep sea','anglerfish','coral reef','sea turtle','whale','seahorse','manta ray','nudibranch'],vids:['jellyfish','deep sea','coral reef fish','sea turtle swimming','whale','seahorse','manta ray','NOAA Okeanos deep sea']},
  water:{pics:['waterfall','waterfalls'],vids:['waterfall','waterfalls','cascade waterfall']},
  babies:{pics:['kitten','puppy','duckling','foal','lamb','cub','piglet','gosling','fawn','calf animal','chick bird','baby elephant'],vids:['kittens','puppies','ducklings','piglets','lambs','foal','chicks hatching','baby elephant','goslings','fawn']},
  sounds:{pics:[],vids:['rooster crowing','cow mooing','dog barking','frog croaking','lion roaring','elephant trumpeting','duck quacking','goat bleating','cat meowing','horse neighing','sheep bleating','donkey braying','owl hooting','wolf howling','pig oinking','bird singing','sea lion barking','turkey gobbling']},
@@ -283,7 +283,7 @@ function label(topic,text,q){
 const strip=h=>{try{return (new DOMParser().parseFromString(h||'','text/html').body.textContent||'').trim()}catch(e){return ''}};
 const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 let hidden=new Set(store.get('jt-hidden',[]));
-const BADRE=/\b(hunt\w*|kill\w*|attack\w*|dead|death\w*|carcass\w*|slaughter\w*|blood\w*|prey|predat\w*|injur\w*|butcher\w*|fight\w*|war|wars|bomb\w*|explos\w*|crash\w*|nude|naked|corpses?|skulls?|meat\w*|eat|eats|eaten|eating|feeding on|devour\w*|swallow\w*|foods?|cuisine|dish|dishes|cook\w*|recipes?|restaurants?|seafood|sashimi|sushi|sannakji|grill\w*|fried|frying|roast\w*|bbq|barbecue|kitchens?|markets?|fishing|fisherm\w*|fishery|catch\w*|caught|dinner|lunch|breakfast|meals?|menu|chef|vomit\w*|surgery|comida|cocina|essen|gericht|repas|cibo|mangiare|comer)\b/i;
+const BADRE=/\b(hunt\w*|kill\w*|attack\w*|dead|death\w*|carcass\w*|slaughter\w*|blood\w*|prey|predat\w*|injur\w*|butcher\w*|fight\w*|war|wars|bomb\w*|explos\w*|crash\w*|nude|naked|corpses?|skulls?|meat\w*|eat|eats|eaten|eating|feeding on|devour\w*|swallow\w*|foods?|cuisine|dish|dishes|cook\w*|recipes?|restaurants?|seafood|sashimi|sushi|sannakji|whaling|octopus dish|grill\w*|fried|frying|roast\w*|bbq|barbecue|kitchens?|markets?|fishing|fisherm\w*|fishery|catch\w*|caught|dinner|lunch|breakfast|meals?|menu|chef|vomit\w*|surgery|comida|cocina|essen|gericht|repas|cibo|mangiare|comer)\b/i;
 const BADCAT=/(food|cuisine|cooking|dishes|eating|meals|restaurants|markets|fishing|hunting|slaughter|butcher|meat|seafood|predation|dead animals|animal deaths|carcasses|feeding)/i;
 let active=0;const waiters=[];
 async function api(params){
@@ -302,7 +302,7 @@ async function api1(params){
   try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j.error)throw new Error(j.error.info||'api');return j}finally{clearTimeout(tm)}
 }
 async function search(topic,q,video){
-  const key='jt-c2:'+(video?'v:':'p:')+q;
+  const key='jt-c3:'+(video?'v:':'p:')+q;
   const cached=store.get(key,null);
   if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
   const params={generator:'search',gsrnamespace:6,gsrlimit:video?30:20,
