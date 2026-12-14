@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jasper-Tok</title>
+<meta name="claude:search" content="A toddler-friendly swipe feed of nature pictures and short videos: planets, lightning, sunrises and sunsets, deep sea creatures, waterfalls, baby animals, animal sounds and simple science. Swipe up for the next one, tap a topic bubble to pick what to watch, and tap the heart to save favorites. Full-screen, colorful and works like a short-video app for kids.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1026;--ink:#fff;--sun:#ffc83d;--pop:#ff5fa2;--sea:#33d1ff;--pad-t:env(safe-area-inset-top,0px);--pad-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.3 "Baloo 2",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+#feed{position:fixed;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.card{position:relative;height:100dvh;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;display:grid;place-items:center;background:#000}
+.card .blur{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(30px) brightness(.55);transform:scale(1.1)}
+.card .main{position:relative;width:100%;height:100%;object-fit:contain}
+.card.fill .main{object-fit:cover}
+.cap{position:absolute;left:16px;right:96px;bottom:calc(118px + var(--pad-b));text-shadow:0 2px 10px #000a}
+.cap h2{margin:0;font:800 clamp(34px,8vw,56px)/1.02 "Baloo 2",system-ui,sans-serif}
+.cap p{margin:4px 0 0;font-size:clamp(18px,4.4vw,24px);max-width:30ch}
+.credit{position:absolute;left:16px;bottom:calc(96px + var(--pad-b));font:500 12px/1.2 system-ui,sans-serif;color:#fffb;text-shadow:0 1px 4px #000;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.credit a{color:inherit}
+.side{position:absolute;right:12px;bottom:calc(130px + var(--pad-b));display:grid;gap:18px;justify-items:center}
+.side button{width:64px;height:64px;border-radius:50%;background:#0006;backdrop-filter:blur(8px);display:grid;place-items:center;transition:transform .15s}
+.side button:active{transform:scale(.88)}
+.side svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.side .liked svg{fill:var(--pop);stroke:var(--pop)}
+.burst{position:absolute;left:50%;top:45%;width:160px;height:160px;margin:-80px;pointer-events:none;animation:pop .8s ease-out forwards}
+.burst svg{width:100%;height:100%;fill:var(--pop)}
+@keyframes pop{0%{transform:scale(.2);opacity:0}30%{transform:scale(1.15);opacity:1}100%{transform:scale(1.4) translateY(-40px);opacity:0}}
+.tapplay{position:absolute;inset:0;display:none;place-items:center}
+.paused .tapplay{display:grid}
+.tapplay span{width:110px;height:110px;border-radius:50%;background:#0008;display:grid;place-items:center}
+.tapplay svg{width:54px;height:54px;fill:#fff;margin-left:8px}
+.prog{position:absolute;left:0;bottom:calc(88px + var(--pad-b));height:4px;background:var(--sun);width:0}
+#topics{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + var(--pad-b));display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(transparent,#000c 40%);z-index:5}
+#topics::-webkit-scrollbar{display:none}
+.chip{flex:none;display:grid;justify-items:center;gap:2px;width:72px;font-size:13px;line-height:1.1;text-align:center;text-shadow:0 1px 4px #000}
+.chip i{width:56px;height:56px;border-radius:50%;background:center/cover #234;border:3px solid #fff5;display:block;transition:transform .15s,border-color .15s}
+.chip[aria-pressed=true] i{border-color:var(--sun);transform:scale(1.1);box-shadow:0 0 0 4px #ffc83d55}
+.chip[aria-pressed=true]{color:var(--sun)}
+#top{position:fixed;top:calc(10px + var(--pad-t));right:12px;z-index:5;display:flex;gap:10px}
+#top button{width:52px;height:52px;border-radius:50%;background:#0006;backdrop-filter:blur(8px);display:grid;place-items:center}
+#top svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#brand{position:fixed;touch-action:none;top:calc(12px + var(--pad-t));left:16px;z-index:5;font:800 26px/1 "Baloo 2",system-ui,sans-serif;text-shadow:0 2px 8px #000a}
+#brand b{color:var(--sun)}#brand em{font-style:normal;color:var(--pop)}
+#start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 120%,#ff9a3d 0,#ff5fa2 28%,#5b3cc4 55%,#0b1026 80%)}
+#start h1{margin:0 0 6px;font:800 clamp(52px,14vw,96px)/1 "Baloo 2",system-ui,sans-serif}
+#start h1 b{color:var(--sun)}
+#start p{margin:0 auto 28px;max-width:26ch;font-size:20px}
+#go{width:min(260px,70vw);aspect-ratio:1;border-radius:50%;background:var(--sun);color:#3a1c00;font:800 44px/1 "Baloo 2",system-ui,sans-serif;box-shadow:0 12px 0 #c98a00,0 20px 40px #0008;animation:bob 1.6s ease-in-out infinite}
+#go:active{transform:translateY(8px);box-shadow:0 4px 0 #c98a00}
+@keyframes bob{50%{transform:translateY(-10px)}}
+#status{margin-top:22px;font:500 14px system-ui,sans-serif;opacity:.8}
+.hint{position:absolute;left:50%;top:50%;transform:translateX(-50%);display:grid;justify-items:center;pointer-events:none;animation:hint 2.2s ease-in-out 3}
+.hint svg{width:70px;height:70px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
+@keyframes hint{0%{opacity:0;transform:translate(-50%,40px)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,-60px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="feed" aria-live="polite"></div>
+<div id="brand">Jasper-<b>T</b><em>o</em>k</div>
+<div id="top">
+  <button id="mute" aria-label="Sound on or off"></button>
+</div>
+<nav id="topics" aria-label="Topics"></nav>
+<div id="start">
+  <div>
+    <h1>Jasper-<b>Tok</b></h1>
+    <p>Planets, lightning, sea creatures, baby animals and more!</p>
+    <button id="go">Go!</button>
+    <div id="status">Loading…</div>
+  </div>
+</div>
+<script>
+{
+const ICON={
+ heart:'<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8.2 3.3 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.7 0 6 3.7 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg>',
+ speak:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>',
+ next:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+ on:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+ off:'<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l6 6M22 9l-6 6"/></svg>',
+ play:'<svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg>',
+ up:'<svg viewBox="0 0 24 24"><path d="M12 20V5M5 11l7-7 7 7"/></svg>'
+};
+const TOPICS=[
+ {id:'all',name:'Everything'},
+ {id:'space',name:'Space'},
+ {id:'lightning',name:'Lightning'},
+ {id:'sky',name:'Sunrise & sunset'},
+ {id:'sea',name:'Deep sea'},
+ {id:'water',name:'Waterfalls'},
+ {id:'babies',name:'Baby animals'},
+ {id:'sounds',name:'Animal sounds'},
+ {id:'science',name:'Science'},
+ {id:'fav',name:'Favorites'}
+];
+const feed=document.getElementById('feed'),topicsEl=document.getElementById('topics'),muteBtn=document.getElementById('mute');
+let items=[],topic='all',muted=false,started=false,shown=0;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let favItems=store.get('jt-favitems',{});let favs=new Set(Object.keys(favItems));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function pool(){
+  if(topic==='fav')return Object.values(favItems);
+  if(topic==='all')return items;
+  return items.filter(x=>x.topic===topic);
+}
+// mix so the same topic rarely repeats back to back
+function mixed(list){
+  const s=shuffle(list),out=[];
+  while(s.length){let i=s.findIndex(x=>!out.length||x.topic!==out[out.length-1].topic);if(i<0)i=0;out.push(s.splice(i,1)[0])}
+  return out;
+}
+let queue=[];
+function cardHTML(it,n){
+  const media=it.type==='video'
+   ?`<video class="main" data-src="${esc(it.src)}" poster="${esc(it.poster||'')}" playsinline loop preload="none"></video><div class="tapplay"><span>${ICON.play}</span></div><div class="prog"></div>`
+   :`<img class="main" data-src="${esc(it.src)}" alt="${esc(it.title)}">`;
+  return `<section class="card${it.fill?' fill':''}" data-n="${n}" data-id="${esc(it.id)}">
+   <img class="blur" data-src="${esc(it.poster||it.src)}" alt="">
+   ${media}
+   <div class="cap"><h2>${esc(it.title)}</h2>${it.say?`<p>${esc(it.say)}</p>`:''}</div>
+   <div class="credit">${esc(it.credit||'')} · <a href="${esc(it.page)}" target="_blank" rel="noopener">Wikimedia Commons</a></div>
+   <div class="side">
+     <button class="like${favs.has(it.id)?' liked':''}" aria-label="Love it">${ICON.heart}</button>
+     <button class="say" aria-label="Say it out loud">${ICON.speak}</button>
+     <button class="nxt" aria-label="Next">${ICON.next}</button>
+   </div>
+  </section>`;
+}
+function addMore(){
+  const p=pool();if(!p.length)return;
+  let batch=mixed(p);
+  // avoid repeating the last one shown
+  if(queue.length&&batch[0].id===queue[queue.length-1].id)batch.push(batch.shift());
+  const start=queue.length;queue=queue.concat(batch);
+  feed.insertAdjacentHTML('beforeend',batch.map((it,i)=>cardHTML(it,start+i)).join(''));
+  feed.querySelectorAll('.card:not([data-o])').forEach(c=>{c.dataset.o=1;io.observe(c);near.observe(c)});
+}
+function rebuild(){
+  queue=[];feed.innerHTML='';feed.scrollTop=0;
+  if(!pool().length){
+    feed.innerHTML=`<section class="card"><div class="cap" style="position:static;text-align:center"><h2>No favorites yet</h2><p>Tap the heart on something you love!</p></div></section>`;return;
+  }
+  addMore();
+}
+function load(card){
+  card.querySelectorAll('[data-src]').forEach(m=>{if(!m.src){m.src=m.dataset.src;if(m.tagName==='VIDEO')m.preload='auto'}});
+}
+function unload(card){
+  const v=card.querySelector('video');
+  if(v&&v.src){v.pause();v.removeAttribute('src');v.load();}
+}
+// preload neighbours, free far-away videos
+const near=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting?load(e.target):unload(e.target)),{root:feed,rootMargin:'200% 0px'});
+let current=null;
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  const c=e.target,v=c.querySelector('video');
+  if(e.isIntersecting&&e.intersectionRatio>.6){
+    current=c;load(c);
+    if(v&&started){v.muted=muted;v.currentTime=0;play(v,c)}
+    const n=+c.dataset.n;
+    if(n>queue.length-4){more(topic).finally(addMore)}
+    shown++;
+  }else if(v&&!v.paused){v.pause()}
+}),{root:feed,threshold:[0,.6]});
+function play(v,c){
+  c.classList.remove('paused');
+  const p=v.play();
+  if(p)p.catch(()=>{v.muted=true;v.play().catch(()=>c.classList.add('paused'))});
+}
+feed.addEventListener('timeupdate',e=>{const v=e.target,b=v.parentNode.querySelector('.prog');if(b&&v.duration)b.style.width=(v.currentTime/v.duration*100)+'%'},true);
+
+// taps
+feed.addEventListener('click',e=>{
+  const c=e.target.closest('.card');if(!c)return;
+  const it=queue[+c.dataset.n];
+  if(e.target.closest('.like'))return like(c,it,e.target.closest('.like'));
+  if(e.target.closest('.say'))return say(it);
+  if(e.target.closest('.nxt'))return go(1);
+  if(e.target.closest('a'))return;
+  const v=c.querySelector('video');
+  if(v){if(v.paused)play(v,c);else{v.pause();c.classList.add('paused')}}
+});
+let lastTap=0;
+feed.addEventListener('pointerup',e=>{
+  if(e.target.closest('button,a'))return;
+  const t=Date.now();if(t-lastTap<300){const c=e.target.closest('.card');if(c){const it=queue[+c.dataset.n];if(!favs.has(it.id))like(c,it,c.querySelector('.like'))}}
+  lastTap=t;
+});
+function like(c,it,btn){
+  if(favs.has(it.id)){favs.delete(it.id);delete favItems[it.id]}else{favs.add(it.id);favItems[it.id]=it;
+    const b=document.createElement('div');b.className='burst';b.innerHTML=ICON.heart;c.appendChild(b);setTimeout(()=>b.remove(),900)}
+  store.set('jt-favitems',favItems);
+  feed.querySelectorAll(`.card[data-id="${CSS.escape(it.id)}"] .like`).forEach(x=>x.classList.toggle('liked',favs.has(it.id)));
+}
+function say(it){
+  try{const s=window.speechSynthesis;s.cancel();const u=new SpeechSynthesisUtterance(it.title+'! '+(it.say||''));u.rate=.85;u.pitch=1.2;s.speak(u)}catch(e){}
+}
+function go(d){
+  const n=current?+current.dataset.n+d:0;const c=feed.querySelector(`.card[data-n="${n}"]`);
+  if(c)c.scrollIntoView({behavior:'smooth'});
+}
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(1)}
+  if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();go(-1)}
+});
+function setMute(m){
+  muted=m;muteBtn.innerHTML=m?ICON.off:ICON.on;
+  feed.querySelectorAll('video').forEach(v=>v.muted=m);
+}
+muteBtn.addEventListener('click',()=>{setMute(!muted);const v=current&&current.querySelector('video');if(v&&v.paused&&!muted)play(v,current)});
+setMute(false);
+
+function renderTopics(){
+  topicsEl.innerHTML=TOPICS.map(t=>{
+    const sample=t.id==='all'?items[0]:t.id==='fav'?null:items.find(x=>x.topic===t.id);
+    const bg=t.id==='fav'?`background:var(--pop)`:sample?`background-image:url('${esc(sample.thumb||sample.poster||sample.src)}')`:'';
+    if(t.id!=='all'&&t.id!=='fav'&&!sample)return '';
+    return `<button class="chip" data-t="${t.id}" aria-pressed="${t.id===topic}"><i style="${bg}">${t.id==='fav'?'<svg viewBox="0 0 24 24" style="width:30px;height:30px;margin:10px;fill:#fff">'+ICON.heart.slice(ICON.heart.indexOf('<path'),-6)+'</svg>':''}</i>${esc(t.name)}</button>`;
+  }).join('');
+}
+topicsEl.addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  topic=b.dataset.t;topicsEl.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const t=TOPICS.find(x=>x.id===topic);rebuild();
+  if(topic!=='all'&&topic!=='fav'&&pool().length<12)more(topic).then(()=>{if(queue.length<3)rebuild()});
+  if(started&&topic!=='all'&&topic!=='fav')say({title:t.name});
+});
+
+document.getElementById('go').addEventListener('click',()=>{
+  started=true;document.getElementById('start').remove();
+  try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}
+  const c=current||feed.querySelector('.card');
+  if(c){const v=c.querySelector('video');if(v)play(v,c);
+    const h=document.createElement('div');h.className='hint';h.innerHTML=ICON.up;c.appendChild(h);setTimeout(()=>h.remove(),7000)}
+});
+
+// ---------- live media from Wikimedia Commons ----------
+const API='https://commons.wikimedia.org/w/api.php';
+const FP='incategory:"Featured_pictures_on_Wikimedia_Commons"';
+const BAD=' -hunt -hunting -kill -killed -killing -attack -dead -death -carcass -slaughter -blood -prey -predation -injured -butcher -fight -fighting -war -explosion -crash -accident -nude -corpse -skull -meat';
+// pics: featured-picture searches (hand-reviewed by the Commons community); vids: short video searches
+const SRC={
+ space:{pics:['Jupiter','Saturn','Mars planet','Earth from space','Neptune','Moon','nebula','galaxy','Venus planet','Sun SDO'],vids:['Earth from ISS timelapse','Jupiter rotation','rocket launch','solar eclipse','Moon timelapse','Saturn Cassini']},
+ lightning:{pics:['lightning','thunderstorm'],vids:['lightning','thunderstorm lightning','lightning slow motion']},
+ sky:{pics:['sunset','sunrise','dawn sky','dusk sky'],vids:['sunset timelapse','sunrise timelapse','sunset','sunrise']},
+ sea:{pics:['jellyfish','octopus','deep sea','anglerfish','coral reef','sea turtle','whale','seahorse','manta ray','nudibranch'],vids:['jellyfish','octopus','deep sea','coral reef fish','sea turtle swimming','whale','seahorse','manta ray','NOAA Okeanos deep sea']},
+ water:{pics:['waterfall','waterfalls'],vids:['waterfall','waterfalls','cascade waterfall']},
+ babies:{pics:['kitten','puppy','duckling','foal','lamb','cub','piglet','gosling','fawn','calf animal','chick bird','baby elephant'],vids:['kittens','puppies','ducklings','piglets','lambs','foal','chicks hatching','baby elephant','goslings','fawn']},
+ sounds:{pics:[],vids:['rooster crowing','cow mooing','dog barking','frog croaking','lion roaring','elephant trumpeting','duck quacking','goat bleating','cat meowing','horse neighing','sheep bleating','donkey braying','owl hooting','wolf howling','pig oinking','bird singing','sea lion barking','turkey gobbling']},
+ science:{pics:['rainbow','aurora','snowflake','volcano eruption','butterfly','soap bubble','crystal','prism light','fireflies'],vids:['volcano lava','aurora timelapse','soap bubbles','butterfly emerging','plant growing timelapse','magnet ferrofluid','tornado','geyser','snow falling','dandelion seeds','caterpillar']}
+};
+const SAY={
+ space:['A planet far, far away!','Look how big space is!','Zoom! Up in space!','Way up high in the sky!'],
+ lightning:['Flash! Boom! Lightning!','Lightning is super bright!','Crash goes the thunder!'],
+ sky:['The sun says hello!','Look at all the colors!','Good morning, good night, sun!'],
+ sea:['Deep down in the ocean!','Swim, swim, swim!','Splash! Under the sea!'],
+ water:['Whoosh goes the water!','Splash! A waterfall!','The water falls down, down, down!'],
+ babies:['A baby animal!','So little and cute!','Hello, little one!'],
+ sounds:['What does it say?','Listen!','Can you make that sound?'],
+ science:['Science is so cool!','Wow! How does that work?','Look closely!']
+};
+const NAMES=[['jupiter','Jupiter','The biggest planet!'],['saturn','Saturn','Saturn has rings!'],['mars','Mars','The red planet!'],['neptune','Neptune','A big blue planet!'],['venus','Venus','A very hot planet!'],['uranus','Uranus','A sideways planet!'],['mercury','Mercury','The planet closest to the Sun!'],['earth','Earth','That is our home!'],['moon','The Moon','The Moon goes around Earth!'],['sun','The Sun','The Sun is a giant star!'],['nebula','A nebula','A cloud where stars are born!'],['galaxy','A galaxy','Billions and billions of stars!'],['rocket','A rocket','3, 2, 1, blast off!'],['eclipse','An eclipse','The Moon hides the Sun!'],
+ ['jellyfish','Jellyfish','Wiggly and squishy!'],['medusa','Jellyfish','Wiggly and squishy!'],['octopus','Octopus','Eight wiggly arms!'],['angler','Anglerfish','It has its own little light!'],['turtle','Sea turtle','Turtles love to swim!'],['whale','Whale','The biggest animal ever!'],['seahorse','Seahorse','A tiny horse of the sea!'],['hippocampus','Seahorse','A tiny horse of the sea!'],['manta','Manta ray','It flies through the water!'],['nudibranch','Sea slug','So many colors!'],['coral','Coral reef','A home for lots of fish!'],['shark','Shark','Swish, swish, shark!'],['dolphin','Dolphin','Dolphins love to jump!'],
+ ['kitten','Kitten','Meow, meow!'],['cat','Kitty cat','Meow!'],['pupp','Puppy','Woof, woof!'],['dog','Doggy','Woof, woof!'],['duck','Duck','Quack, quack!'],['foal','Baby horse','It is called a foal!'],['horse','Horse','Neigh!'],['lamb','Baby sheep','It is called a lamb! Baa!'],['sheep','Sheep','Baa, baa!'],['cub','Baby cub','A little cub!'],['piglet','Piglet','Oink, oink!'],['pig','Pig','Oink, oink!'],['gosling','Baby goose','Honk honk!'],['goose','Goose','Honk honk!'],['fawn','Baby deer','It is called a fawn!'],['calf','Baby calf','Moo!'],['cow','Cow','Moo!'],['chick','Baby chick','Peep, peep!'],['elephant','Elephant','Elephants go toot!'],['rooster','Rooster','Cock-a-doodle-doo!'],['frog','Frog','Ribbit, ribbit!'],['lion','Lion','Roar!'],['goat','Goat','Maa!'],['donkey','Donkey','Hee-haw!'],['owl','Owl','Hoo, hoo!'],['wolf','Wolf','Awoooo!'],['turkey','Turkey','Gobble gobble!'],['sea lion','Sea lion','Arf, arf!'],
+ ['lightning','Lightning','Flash! Boom!'],['thunder','Thunderstorm','Boom goes the thunder!'],['sunset','Sunset','Goodnight, sun!'],['sunrise','Sunrise','Good morning, sun!'],['dawn','Sunrise','Good morning, sun!'],['dusk','Sunset','Goodnight, sun!'],['waterfall','Waterfall','Whoosh!'],['falls','Waterfall','Whoosh!'],['rainbow','Rainbow','Red, orange, yellow, green, blue!'],['aurora','Northern lights','Dancing lights in the sky!'],['snowflake','Snowflake','Every snowflake is different!'],['volcano','Volcano','Hot, hot lava!'],['lava','Lava','Hot, hot lava!'],['butterfly','Butterfly','Flutter, flutter!'],['caterpillar','Caterpillar','It will turn into a butterfly!'],['bubble','Bubbles','Pop, pop, pop!'],['crystal','Crystals','Sparkly rocks!'],['prism','Light','Light has all the colors inside!'],['firefl','Fireflies','Bugs that glow!'],['tornado','Tornado','Spin, spin, spin!'],['geyser','Geyser','Whoosh! Water shoots up!'],['snow','Snow','Cold and white!'],['dandelion','Dandelion','Make a wish and blow!'],['plant','Growing plant','Grow, grow, grow!'],['magnet','Magnets','Magnets pull things!']];
+function label(topic,text,q){
+  const t=(text+' '+q).toLowerCase();
+  const hit=NAMES.find(n=>t.includes(n[0]));
+  const pick=a=>a[Math.random()*a.length|0];
+  if(hit)return{title:hit[1],say:hit[2]};
+  return{title:TOPICS.find(x=>x.id===topic).name,say:pick(SAY[topic])};
+}
+const strip=h=>{const d=document.createElement('div');d.innerHTML=h||'';return (d.textContent||'').trim()};
+const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+let hidden=new Set(store.get('jt-hidden',[]));
+const BADRE=/\b(hunt|kill|attack|dead|death|carcass|slaughter|blood|prey|predat|injur|butcher|fight|war|bomb|explos|crash|nude|naked|corpse|skull|meat|eating|vomit|surgery)/i;
+async function api(params){
+  const u=API+'?'+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',...params});
+  const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function search(topic,q,video){
+  const key='jt-c:'+(video?'v:':'p:')+q;
+  const cached=store.get(key,null);
+  if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
+  const d=await api({generator:'search',gsrnamespace:6,gsrlimit:video?30:20,gsrsort:'random',
+    gsrsearch:video?`filetype:video ${q}${BAD}`:`${q} filetype:bitmap ${FP}${BAD}`,
+    prop:video?'imageinfo|videoinfo':'imageinfo',iiprop:'url|size|extmetadata',iiurlwidth:video?960:1280,
+    iiextmetadatafilter:'LicenseShortName|Artist|ImageDescription|ObjectName',
+    ...(video?{viprop:'derivatives|size'}:{})});
+  const out=[];
+  for(const p of (d.query&&d.query.pages)||[]){
+    const ii=(p.imageinfo||[])[0];if(!ii)continue;
+    const md=ii.extmetadata||{},desc=strip(md.ImageDescription&&md.ImageDescription.value),name=strip(md.ObjectName&&md.ObjectName.value);
+    if(BADRE.test(p.title+' '+desc))continue;
+    const it={id:p.title,topic,type:video?'video':'image',page:ii.descriptionurl,
+      credit:cut([strip(md.Artist&&md.Artist.value),strip(md.LicenseShortName&&md.LicenseShortName.value)].filter(Boolean).join(' · '),60),
+      ...label(topic,p.title+' '+name,q)};
+    if(video){
+      const vi=(p.videoinfo||[])[0]||{},dur=vi.duration||ii.duration;
+      if(!dur||dur<3||dur>60)continue;
+      const der=(vi.derivatives||[]).filter(x=>/webm|mp4/.test(x.type||''));
+      const pickD=der.find(x=>x.height>=400&&x.height<=720&&/vp9/.test(x.type))||der.find(x=>x.height>=360&&x.height<=720)||null;
+      it.src=pickD?pickD.src:ii.url;it.poster=ii.thumburl;it.thumb=ii.thumburl;
+    }else{
+      if(!ii.thumburl)continue;
+      it.src=ii.thumburl;it.thumb=ii.thumburl.replace(/\/1280px-/,'/330px-');
+      it.fill=ii.height>ii.width;
+    }
+    out.push(it);
+  }
+  store.set(key,{t:Date.now(),d:out});
+  return out;
+}
+const loaded=new Set();
+async function loadTopic(t){
+  if(loaded.has(t))return;loaded.add(t);
+  const s=SRC[t],pick=a=>shuffle(a).slice(0,2);
+  const jobs=[...pick(s.pics).map(q=>search(t,q,false)),...pick(s.vids).map(q=>search(t,q,true)),...(s.pics.length?[]:pick(s.vids).map(q=>search(t,q,true)))];
+  const res=await Promise.allSettled(jobs);
+  const have=new Set(items.map(x=>x.id));
+  for(const r of res)if(r.status==='fulfilled')for(const it of r.value)if(!have.has(it.id)&&!hidden.has(it.id)){have.add(it.id);items.push(it)}
+}
+async function more(t){
+  // fetch a fresh random batch for a topic (or all) when the feed runs low
+  const ts=t==='all'||t==='fav'?Object.keys(SRC):[t];
+  const tt=ts[Math.random()*ts.length|0],s=SRC[tt];
+  const usev=Math.random()<.6||!s.pics.length,arr=usev?s.vids:s.pics,q=arr[Math.random()*arr.length|0];
+  try{const r=await search(tt,q+'',usev);const have=new Set(items.map(x=>x.id));r.forEach(it=>{if(!have.has(it.id)&&!hidden.has(it.id))items.push(it)})}catch(e){}
+}
+const status=document.getElementById('status');
+(async()=>{
+  const ids=Object.keys(SRC);
+  await Promise.all(ids.map(t=>loadTopic(t).catch(()=>{})));
+  if(!items.length){status.textContent='Could not reach the pictures. Check the internet and reload.';return}
+  renderTopics();rebuild();
+  status.textContent=`${items.length} pictures and videos ready`;
+})();
+
+// grown-ups: hold the logo for 2 seconds to hide the current item for good
+const brand=document.getElementById('brand');let holdT;
+brand.addEventListener('pointerdown',()=>{holdT=setTimeout(()=>{
+  if(!current)return;const id=current.dataset.id;hidden.add(id);store.set('jt-hidden',[...hidden]);
+  items=items.filter(x=>x.id!==id);current.querySelector('.cap h2').textContent='Hidden';
+  brand.textContent='Hidden';setTimeout(()=>{brand.innerHTML='Jasper-<b>T</b><em>o</em>k';go(1)},900);
+},2000)});
+['pointerup','pointerleave','pointercancel'].forEach(e=>brand.addEventListener(e,()=>clearTimeout(holdT)));
+}
+</script>
+</body>
+</html>
