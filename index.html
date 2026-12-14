@@ -247,7 +247,7 @@ document.getElementById('go').addEventListener('click',()=>{
 // ---------- live media from Wikimedia Commons ----------
 const API='https://commons.wikimedia.org/w/api.php';
 const FP='incategory:"Featured_pictures_on_Wikimedia_Commons"';
-const BAD=' -hunt -hunting -kill -killed -killing -attack -dead -death -carcass -slaughter -blood -prey -predation -injured -butcher -fight -fighting -war -explosion -crash -accident -nude -corpse -skull -meat';
+const BAD=' -hunt -hunting -kill -killed -killing -attack -dead -death -carcass -slaughter -blood -prey -predation -injured -butcher -fight -fighting -war -explosion -crash -accident -nude -corpse -skull -meat -eating -eat -food -cuisine -dish -cooking -cooked -recipe -restaurant -seafood -sashimi -sushi -sannakji -grilled -fried -kitchen -market -fishing -fisherman -catch -caught -dinner -meal';
 // pics: featured-picture searches (hand-reviewed by the Commons community); vids: short video searches
 const SRC={
  space:{pics:['Jupiter','Saturn','Mars planet','Earth from space','Neptune','Moon','nebula','galaxy','Venus planet','Sun SDO'],vids:['Earth from ISS timelapse','Jupiter rotation','rocket launch','solar eclipse','Moon timelapse','Saturn Cassini']},
@@ -283,7 +283,8 @@ function label(topic,text,q){
 const strip=h=>{try{return (new DOMParser().parseFromString(h||'','text/html').body.textContent||'').trim()}catch(e){return ''}};
 const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 let hidden=new Set(store.get('jt-hidden',[]));
-const BADRE=/\b(hunt|kill|attack|dead|death|carcass|slaughter|blood|prey|predat|injur|butcher|fight|war|bomb|explos|crash|nude|naked|corpse|skull|meat|eating|vomit|surgery)/i;
+const BADRE=/\b(hunt\w*|kill\w*|attack\w*|dead|death\w*|carcass\w*|slaughter\w*|blood\w*|prey|predat\w*|injur\w*|butcher\w*|fight\w*|war|wars|bomb\w*|explos\w*|crash\w*|nude|naked|corpses?|skulls?|meat\w*|eat|eats|eaten|eating|feeding on|devour\w*|swallow\w*|foods?|cuisine|dish|dishes|cook\w*|recipes?|restaurants?|seafood|sashimi|sushi|sannakji|grill\w*|fried|frying|roast\w*|bbq|barbecue|kitchens?|markets?|fishing|fisherm\w*|fishery|catch\w*|caught|dinner|lunch|breakfast|meals?|menu|chef|vomit\w*|surgery|comida|cocina|essen|gericht|repas|cibo|mangiare|comer)\b/i;
+const BADCAT=/(food|cuisine|cooking|dishes|eating|meals|restaurants|markets|fishing|hunting|slaughter|butcher|meat|seafood|predation|dead animals|animal deaths|carcasses|feeding)/i;
 let active=0;const waiters=[];
 async function api(params){
   while(active>=2)await new Promise(r=>waiters.push(r));
@@ -301,12 +302,12 @@ async function api1(params){
   try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j.error)throw new Error(j.error.info||'api');return j}finally{clearTimeout(tm)}
 }
 async function search(topic,q,video){
-  const key='jt-c:'+(video?'v:':'p:')+q;
+  const key='jt-c2:'+(video?'v:':'p:')+q;
   const cached=store.get(key,null);
   if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
   const params={generator:'search',gsrnamespace:6,gsrlimit:video?30:20,
     gsrsearch:video?`filetype:video ${q}${BAD}`:`${q} filetype:bitmap ${FP}${BAD}`,
-    prop:video?'imageinfo|videoinfo':'imageinfo',iiprop:'url|size|extmetadata',iiurlwidth:video?960:1280,
+    prop:video?'imageinfo|videoinfo|categories':'imageinfo|categories',cllimit:'max',clshow:'!hidden',iiprop:'url|size|extmetadata',iiurlwidth:video?960:1280,
     iiextmetadatafilter:'LicenseShortName|Artist|ImageDescription|ObjectName',
     ...(video?{viprop:'derivatives|size'}:{})};
   const d=await api(params);
@@ -314,7 +315,10 @@ async function search(topic,q,video){
   for(const p of (d.query&&d.query.pages)||[]){
     const ii=(p.imageinfo||[])[0];if(!ii)continue;
     const md=ii.extmetadata||{},desc=strip(md.ImageDescription&&md.ImageDescription.value),name=strip(md.ObjectName&&md.ObjectName.value);
-    if(BADRE.test(p.title+' '+desc))continue;
+    if(BADRE.test(p.title+' '+desc+' '+name))continue;
+    const cats=(p.categories||[]).map(c=>c.title).join(' ');
+    if(BADCAT.test(cats))continue;
+    if(video&&!p.categories)continue;
     const it={id:p.title,topic,type:video?'video':'image',page:ii.descriptionurl,
       credit:cut([strip(md.Artist&&md.Artist.value),strip(md.LicenseShortName&&md.LicenseShortName.value)].filter(Boolean).join(' · '),60),
       ...label(topic,p.title+' '+name,q)};
