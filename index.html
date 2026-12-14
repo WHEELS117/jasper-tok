@@ -138,6 +138,7 @@ function cardHTML(it,n){
 }
 function addMore(){
   const p=pool();if(!p.length)return;
+  if(p.length<4&&queue.length>=p.length*2)return;
   let batch=mixed(p);
   // avoid repeating the last one shown
   if(queue.length&&batch[0].id===queue[queue.length-1].id)batch.push(batch.shift());
@@ -173,10 +174,29 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{
   }else if(v&&!v.paused){v.pause()}
 }),{root:feed,threshold:[0,.6]});
 function play(v,c){
-  c.classList.remove('paused');
+  c.classList.remove('paused');c._user=false;
   const p=v.play();
-  if(p)p.catch(()=>{v.muted=true;v.play().catch(()=>c.classList.add('paused'))});
+  if(p)p.catch(e=>{
+    if(e&&e.name==='NotAllowedError'){v.muted=true;v.play().catch(e2=>{if(e2&&e2.name==='NotAllowedError')c.classList.add('paused');else fail(c)})}
+    else if(e&&e.name!=='AbortError')fail(c);
+  });
+  // if it still isn't moving after a few seconds, skip it
+  clearTimeout(c._w);
+  c._w=setTimeout(()=>{if(current===c&&!c._user&&(v.readyState<3||v.currentTime<.2))fail(c)},9000);
 }
+// a video that errors or won't play gets dropped and we move on
+let bad=new Set(store.get('jt-bad',[]));
+function fail(c){
+  if(!c||c._failed)return;
+  const v=c.querySelector('video'),it=queue[+c.dataset.n];
+  if(v&&it&&it.alt&&it.alt.length){const nx=it.alt.shift();v.src=nx;v.dataset.src=nx;it.src=nx;play(v,c);return}
+  c._failed=true;
+  if(it){bad.add(it.id);store.set('jt-bad',[...bad].slice(-500));items=items.filter(x=>x.id!==it.id)}
+  if(v){v.pause();v.removeAttribute('src')}
+  if(current===c)go(1);
+  setTimeout(()=>{if(current!==c)c.remove()},1500);
+}
+feed.addEventListener('error',e=>{if(e.target.tagName==='VIDEO'&&e.target.getAttribute('src'))fail(e.target.closest('.card'))},true);
 feed.addEventListener('timeupdate',e=>{const v=e.target,b=v.parentNode.querySelector('.prog');if(b&&v.duration)b.style.width=(v.currentTime/v.duration*100)+'%'},true);
 
 // taps
@@ -188,7 +208,7 @@ feed.addEventListener('click',e=>{
   if(e.target.closest('.nxt'))return go(1);
   if(e.target.closest('a'))return;
   const v=c.querySelector('video');
-  if(v){if(v.paused)play(v,c);else{v.pause();c.classList.add('paused')}}
+  if(v){if(v.paused)play(v,c);else{v.pause();c._user=true;c.classList.add('paused')}}
 });
 let lastTap=0;
 feed.addEventListener('pointerup',e=>{
@@ -280,6 +300,8 @@ function label(topic,text,q){
   if(hit)return{title:hit[1],say:hit[2]};
   return{title:TOPICS.find(x=>x.id===topic).name,say:pick(SAY[topic])};
 }
+const probe=document.createElement('video');
+const canPlay=t=>!!t&&probe.canPlayType(t)!=='';
 const strip=h=>{try{return (new DOMParser().parseFromString(h||'','text/html').body.textContent||'').trim()}catch(e){return ''}};
 const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 let hidden=new Set(store.get('jt-hidden',[]));
@@ -302,7 +324,7 @@ async function api1(params){
   try{const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j.error)throw new Error(j.error.info||'api');return j}finally{clearTimeout(tm)}
 }
 async function search(topic,q,video){
-  const key='jt-c3:'+(video?'v:':'p:')+q;
+  const key='jt-c4:'+(video?'v:':'p:')+q;
   const cached=store.get(key,null);
   if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
   const params={generator:'search',gsrnamespace:6,gsrlimit:video?30:20,
@@ -325,9 +347,11 @@ async function search(topic,q,video){
     if(video){
       const vi=(p.videoinfo||[])[0]||{},dur=vi.duration||ii.duration;
       if(!dur||dur<3||dur>60)continue;
-      const der=(vi.derivatives||[]).filter(x=>/webm|mp4/.test(x.type||''));
-      const pickD=der.find(x=>x.height>=400&&x.height<=720&&/vp9/.test(x.type))||der.find(x=>x.height>=360&&x.height<=720)||null;
-      it.src=pickD?pickD.src:ii.url;it.poster=ii.thumburl;it.thumb=ii.thumburl;
+      // only use versions this device can really play; never the original upload
+      const der=(vi.derivatives||[]).filter(x=>x.src&&x.height>=240&&x.height<=1080&&canPlay(x.type))
+        .sort((a,b)=>Math.abs(a.height-540)-Math.abs(b.height-540));
+      if(!der.length)continue;
+      it.src=der[0].src;it.alt=der.slice(1,3).map(x=>x.src);it.poster=ii.thumburl;it.thumb=ii.thumburl;
     }else{
       if(!ii.thumburl)continue;
       it.src=ii.thumburl;it.thumb=ii.thumburl.replace(/\/1280px-/,'/330px-');
@@ -345,14 +369,14 @@ async function loadTopic(t){
   const jobs=[...pick(s.pics).map(q=>search(t,q,false)),...pick(s.vids).map(q=>search(t,q,true)),...(s.pics.length?[]:pick(s.vids).map(q=>search(t,q,true)))];
   const res=await Promise.allSettled(jobs);
   const have=new Set(items.map(x=>x.id));
-  for(const r of res)if(r.status==='fulfilled')for(const it of r.value)if(!have.has(it.id)&&!hidden.has(it.id)){have.add(it.id);items.push(it)}
+  for(const r of res)if(r.status==='fulfilled')for(const it of r.value)if(!have.has(it.id)&&!hidden.has(it.id)&&!bad.has(it.id)){have.add(it.id);items.push(it)}
 }
 async function more(t){
   // fetch a fresh random batch for a topic (or all) when the feed runs low
   const ts=t==='all'||t==='fav'?Object.keys(SRC):[t];
   const tt=ts[Math.random()*ts.length|0],s=SRC[tt];
   const usev=Math.random()<.6||!s.pics.length,arr=usev?s.vids:s.pics,q=arr[Math.random()*arr.length|0];
-  try{const r=await search(tt,q+'',usev);const have=new Set(items.map(x=>x.id));r.forEach(it=>{if(!have.has(it.id)&&!hidden.has(it.id))items.push(it)})}catch(e){}
+  try{const r=await search(tt,q+'',usev);const have=new Set(items.map(x=>x.id));r.forEach(it=>{if(!have.has(it.id)&&!hidden.has(it.id)&&!bad.has(it.id))items.push(it)})}catch(e){}
 }
 const status=document.getElementById('status');
 const goBtn=document.getElementById('go');goBtn.disabled=true;goBtn.style.opacity=.5;
