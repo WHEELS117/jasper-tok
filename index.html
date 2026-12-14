@@ -271,7 +271,9 @@ function startFeed(){
 // ---------- live media from Wikimedia Commons ----------
 const API='https://commons.wikimedia.org/w/api.php';
 const FP='incategory:"Featured_pictures_on_Wikimedia_Commons"';
-const BAD=' -hunt -hunting -kill -killed -killing -attack -dead -death -carcass -slaughter -blood -prey -predation -injured -butcher -fight -fighting -war -explosion -crash -accident -nude -corpse -skull -meat -eating -eat -food -cuisine -dish -cooking -cooked -recipe -restaurant -seafood -sashimi -sushi -sannakji -grilled -fried -kitchen -market -fishing -fisherman -catch -caught -dinner -meal';
+// Wikimedia search allows at most 300 characters, so only the most important exclusions go in the query;
+// the full word and category filters run on the results below.
+const BAD=' -eating -food -cuisine -cooking -hunting -killed -dead -slaughter -market -fishing -prey';
 // pics: featured-picture searches (hand-reviewed by the Commons community); vids: short video searches
 const SRC={
  space:{pics:['Jupiter','Saturn','Mars planet','Earth from space','Neptune','Moon','nebula','galaxy','Venus planet','Sun SDO'],vids:['Earth from ISS timelapse','Jupiter rotation','rocket launch','solar eclipse','Moon timelapse','Saturn Cassini']},
@@ -332,7 +334,7 @@ async function search(topic,q,video){
   const cached=store.get(key,null);
   if(cached&&Date.now()-cached.t<36e5*24*3)return cached.d;
   const params={generator:'search',gsrnamespace:6,gsrlimit:video?30:20,
-    gsrsearch:video?`filetype:video ${q}${BAD}`:`${q} filetype:bitmap ${FP}${BAD}`,
+    gsrsearch:(video?`filetype:video ${q}${BAD}`:`${q} filetype:bitmap ${FP}${BAD}`).slice(0,300),
     prop:video?'imageinfo|videoinfo|categories':'imageinfo|categories',cllimit:'max',clshow:'!hidden',iiprop:'url|size|extmetadata',iiurlwidth:video?960:1280,
     iiextmetadatafilter:'LicenseShortName|Artist|ImageDescription|ObjectName',
     ...(video?{viprop:'derivatives|size'}:{})};
